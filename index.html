@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Advance Obituary — A Choose Your Own Adventure</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;600&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --text: #e0ddd5;
+    --accent: #00ff88;
+    --accent2: #ff6b35;
+    --accent3: #a855f7;
+    --dim: #555;
+    --glow: rgba(0, 255, 136, 0.3);
+    --danger: #ff2255;
+    --gold: #ffd700;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* ===== CIRCUIT BOARD BACKGROUND ===== */
+  #circuit-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    opacity: 0.15;
+    pointer-events: none;
+  }
+
+  /* ===== PARTICLE CANVAS ===== */
+  #particle-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* ===== GLITCH OVERLAY ===== */
+  #glitch-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 255, 136, 0.03) 2px,
+      rgba(0, 255, 136, 0.03) 4px
+    );
+    transition: opacity 0.1s;
+  }
+  #glitch-overlay.active {
+    animation: glitchOverlay 0.3s ease-out;
+  }
+  @keyframes glitchOverlay {
+    0% { opacity: 0.8; transform: translateX(-5px); }
+    20% { opacity: 0.6; transform: translateX(3px); }
+    40% { opacity: 0.4; transform: translateX(-2px); }
+    60% { opacity: 0.3; transform: translateX(1px); }
+    100% { opacity: 0; transform: translateX(0); }
+  }
+
+  /* ===== SCREEN SHAKE ===== */
+  .shake {
+    animation: screenShake 0.4s ease-out;
+  }
+  @keyframes screenShake {
+    0%, 100% { transform: translate(0); }
+    10% { transform: translate(-4px, 2px); }
+    20% { transform: translate(4px, -2px); }
+    30% { transform: translate(-3px, 3px); }
+    40% { transform: translate(3px, -1px); }
+    50% { transform: translate(-2px, 2px); }
+    60% { transform: translate(2px, -2px); }
+    70% { transform: translate(-1px, 1px); }
+  }
+
+  /* ===== MAIN CONTAINER ===== */
+  #game-container {
+    position: relative;
+    z-index: 10;
+    max-width: 740px;
+    margin: 0 auto;
+    padding: 60px 24px 120px;
+    min-height: 100vh;
+  }
+
+  /* ===== HEADER ===== */
+  #game-header {
+    text-align: center;
+    margin-bottom: 40px;
+    opacity: 0;
+    transition: opacity 1s ease;
+  }
+  #game-header.visible { opacity: 1; }
+  #game-header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, var(--accent3) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  #game-header .subtitle {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  /* ===== PROGRESS BAR ===== */
+  #progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+    z-index: 200;
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 0 12px var(--glow);
+  }
+
+  /* ===== STORY PANEL ===== */
+  #story-panel {
+    background: rgba(15, 15, 25, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 36px 32px;
+    margin-bottom: 28px;
+    backdrop-filter: blur(20px);
+    position: relative;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  #story-panel.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  #story-panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: radial-gradient(ellipse at top left, rgba(0,255,136,0.03) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  /* Scene label */
+  .scene-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 16px;
+    opacity: 0.7;
+  }
+
+  /* Story text */
+  #story-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.15rem;
+    line-height: 1.85;
+    color: var(--text);
+    min-height: 120px;
+  }
+  #story-text .cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1.2em;
+    background: var(--accent);
+    margin-left: 2px;
+    vertical-align: text-bottom;
+    animation: blink 0.8s infinite;
+  }
+  @keyframes blink {
+    0%, 50% { opacity: 1; }
+    51%, 100% { opacity: 0; }
+  }
+
+  /* Glitch text effect */
+  .glitch-word {
+    display: inline-block;
+    position: relative;
+    animation: glitchWord 3s infinite;
+    color: var(--accent);
+    text-shadow: 0 0 8px var(--glow);
+  }
+  @keyframes glitchWord {
+    0%, 90%, 100% { transform: none; opacity: 1; }
+    92% { transform: translateX(-2px) skewX(-5deg); opacity: 0.8; }
+    94% { transform: translateX(2px) skewX(3deg); opacity: 0.9; }
+    96% { transform: translateX(-1px); opacity: 1; }
+  }
+
+  /* ===== CHOICES ===== */
+  #choices-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.5s ease 0.3s, transform 0.5s ease 0.3s;
+  }
+  #choices-container.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .choice-btn {
+    background: rgba(20, 20, 35, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 18px 24px;
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    cursor: pointer;
+    text-align: left;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+  }
+  .choice-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--accent);
+    transform: scaleY(0);
+    transition: transform 0.3s ease;
+  }
+  .choice-btn:hover {
+    border-color: rgba(0, 255, 136, 0.3);
+    background: rgba(0, 255, 136, 0.05);
+    transform: translateX(4px);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+  }
+  .choice-btn:hover::before {
+    transform: scaleY(1);
+  }
+  .choice-btn .choice-key {
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    line-height: 24px;
+    text-align: center;
+    background: rgba(0, 255, 136, 0.1);
+    border-radius: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--accent);
+    margin-right: 12px;
+    flex-shrink: 0;
+  }
+  .choice-btn:active {
+    transform: scale(0.98) translateX(4px);
+  }
+
+  /* ===== ENDING SCREEN ===== */
+  .ending-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 8px;
+    opacity: 0;
+    animation: fadeInUp 1s ease 0.5s forwards;
+  }
+  .ending-subtitle {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    text-align: center;
+    color: var(--dim);
+    margin-bottom: 28px;
+    opacity: 0;
+    animation: fadeInUp 1s ease 0.8s forwards;
+  }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Ending-specific themes */
+  .ending-magical #story-panel {
+    border-color: rgba(255, 215, 0, 0.2);
+    box-shadow: 0 0 60px rgba(255, 215, 0, 0.08);
+  }
+  .ending-magical .ending-title {
+    background: linear-gradient(135deg, var(--gold), #fff, var(--gold));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .ending-comedy #story-panel {
+    border-color: rgba(255, 107, 53, 0.2);
+    box-shadow: 0 0 60px rgba(255, 107, 53, 0.08);
+  }
+  .ending-comedy .ending-title {
+    background: linear-gradient(135deg, var(--accent2), #fff, var(--accent2));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .ending-dramatic #story-panel {
+    border-color: rgba(168, 85, 247, 0.2);
+    box-shadow: 0 0 60px rgba(168, 85, 247, 0.08);
+  }
+  .ending-dramatic .ending-title {
+    background: linear-gradient(135deg, var(--accent3), #fff, var(--accent3));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  /* ===== RESTART BUTTON ===== */
+  #restart-btn {
+    display: none;
+    margin: 32px auto 0;
+    padding: 14px 36px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.85rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all 0.3s ease;
+  }
+  #restart-btn:hover {
+    background: rgba(0, 255, 136, 0.1);
+    box-shadow: 0 0 20px rgba(0, 255, 136, 0.2);
+  }
+
+  /* ===== STATS BAR ===== */
+  #stats-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(10, 10, 15, 0.95);
+    border-top: 1px solid rgba(255,255,255,0.05);
+    padding: 10px 24px;
+    display: flex;
+    justify-content: center;
+    gap: 32px;
+    z-index: 50;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--dim);
+    letter-spacing: 0.08em;
+    backdrop-filter: blur(10px);
+  }
+  #stats-bar span { opacity: 0.7; }
+  #stats-bar .stat-val { color: var(--accent); font-weight: 600; }
+
+  /* ===== AUDIO TOGGLE ===== */
+  #audio-toggle {
+    position: fixed;
+    top: 16px; right: 16px;
+    z-index: 200;
+    background: rgba(20, 20, 35, 0.8);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 50%;
+    width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    color: var(--dim);
+    font-size: 1.1rem;
+    transition: all 0.3s;
+    backdrop-filter: blur(10px);
+  }
+  #audio-toggle:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  #audio-toggle.muted { opacity: 0.4; }
+
+  /* ===== SKIP BUTTON ===== */
+  #skip-btn {
+    position: fixed;
+    bottom: 52px; right: 16px;
+    z-index: 200;
+    background: rgba(20, 20, 35, 0.7);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 6px;
+    padding: 6px 14px;
+    cursor: pointer;
+    color: var(--dim);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.3s;
+    display: none;
+  }
+  #skip-btn:hover { color: var(--accent); border-color: rgba(0,255,136,0.3); }
+
+  /* ===== TITLE SCREEN ===== */
+  #title-screen {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 300;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: opacity 1s ease;
+  }
+  #title-screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #title-screen h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 12px;
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: titlePulse 3s ease-in-out infinite;
+  }
+  @keyframes titlePulse {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.3); }
+  }
+  #title-screen .byline {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--dim);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 48px;
+  }
+  #title-screen .start-prompt {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    letter-spacing: 0.2em;
+    animation: promptBlink 2s ease-in-out infinite;
+  }
+  @keyframes promptBlink {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+  #title-screen .wsj-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 0.85rem;
+    font-style: italic;
+    color: var(--dim);
+    margin-bottom: 36px;
+    opacity: 0.5;
+  }
+  .title-glitch {
+    display: inline-block;
+    animation: titleGlitch 5s infinite;
+  }
+  @keyframes titleGlitch {
+    0%, 85%, 100% { transform: none; text-shadow: none; }
+    86% { transform: translateX(-3px) skewX(-3deg); text-shadow: 2px 0 var(--accent), -2px 0 var(--danger); }
+    88% { transform: translateX(3px) skewX(2deg); text-shadow: -2px 0 var(--accent3), 2px 0 var(--accent2); }
+    90% { transform: none; text-shadow: none; }
+  }
+
+  /* ===== ENDING CARD ===== */
+  .ending-card {
+    text-align: center;
+    margin-top: 32px;
+    padding: 24px;
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    background: rgba(20, 20, 35, 0.5);
+  }
+  .ending-card .ending-num {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.25em;
+    color: var(--dim);
+    margin-bottom: 4px;
+  }
+  .ending-card .ending-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .ending-card .ending-type {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent3);
+  }
+  .endings-found {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--dim);
+    text-align: center;
+    margin-top: 20px;
+  }
+  .endings-found .found { color: var(--accent); }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 600px) {
+    #game-container { padding: 32px 16px 100px; }
+    #story-panel { padding: 24px 20px; }
+    #game-header h1 { font-size: 1.6rem; }
+    #story-text { font-size: 1.05rem; }
+    .choice-btn { padding: 14px 18px; font-size: 0.9rem; }
+    #stats-bar { gap: 16px; font-size: 0.6rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Title Screen -->
+<div id="title-screen">
+  <div class="wsj-logo">The Wall Street Journal Presents</div>
+  <h1><span class="title-glitch">The Advance Obituary</span></h1>
+  <div class="byline">A Choose Your Own Adventure</div>
+  <div class="start-prompt">[ CLICK ANYWHERE TO BEGIN ]</div>
+</div>
+
+<!-- Background canvases -->
+<canvas id="circuit-canvas"></canvas>
+<canvas id="particle-canvas"></canvas>
+
+<!-- Glitch overlay -->
+<div id="glitch-overlay"></div>
+
+<!-- Progress bar -->
+<div id="progress-bar" style="width: 0%"></div>
+
+<!-- Audio toggle -->
+<div id="audio-toggle" title="Toggle ambient sound">&#9835;</div>
+
+<!-- Skip typewriter -->
+<div id="skip-btn">SKIP &#9654;</div>
+
+<!-- Main game -->
+<div id="game-container">
+  <div id="game-header">
+    <h1>The Advance Obituary</h1>
+    <div class="subtitle">A rift in reality &middot; A story that refuses to die</div>
+  </div>
+  <div id="story-panel">
+    <div class="scene-label" id="scene-label"></div>
+    <div id="story-text"></div>
+  </div>
+  <div id="choices-container"></div>
+  <button id="restart-btn" onclick="restartGame()">&#8634; PLAY AGAIN</button>
+</div>
+
+<!-- Stats bar -->
+<div id="stats-bar">
+  <span>STEP <span class="stat-val" id="stat-step">0</span></span>
+  <span>PATH <span class="stat-val" id="stat-path">&mdash;</span></span>
+  <span>ENDINGS <span class="stat-val" id="stat-endings">0</span>/5</span>
+</div>
+
+<script>
+// =============================================================================
+// STORY DATA
+// =============================================================================
+const STORY = {
+  // ======================== ACT 1: THE RIFT OPENS ========================
+  start: {
+    label: "THE NEWSROOM",
+    text: `You're at your desk in the Wall Street Journal newsroom, halfway through packing your things before paternity leave, when your phone buzzes.\n\nIt's a text from Peter Landers — your editor, the legendary former WSJ Japan bureau chief, minor Japanese TV celebrity, and arguably the most overqualified obituary editor in journalism. He's been based in Singapore since leaving Tokyo, but his editorial reach is long.\n\nThe text reads: "Finally getting around to editing that Morris Chang advance obit you wrote. Solid draft."\n\nYou stare at your phone. Advance obituaries are routine — pre-written death notices for notable figures, updated periodically, ready to publish when the time comes. Morris Chang, the 93-year-old founder of TSMC, certainly qualifies.\n\nBut something feels off. The fluorescent lights flicker. Your coffee ripples in its mug, as if the building shifted. On your monitor, you notice the obituary draft is already open — and the cursor is moving on its own.`,
+    choices: [
+      { text: "Text Peter back: \"Is Morris Chang dying?\"", next: "peter_response" },
+      { text: "Focus on the screen — watch what the cursor is doing", next: "cursor_moving" }
+    ],
+    effect: "subtle_glitch"
+  },
+
+  peter_response: {
+    label: "THE TEXT",
+    text: `You fire off the text: "Is Morris Chang dying?"\n\nThree dots appear. Then Peter's reply: "No. I'm just getting around to it now."\n\nYou exhale. But as you read his words, the letters on your phone screen begin to shiver and rearrange. For a split second, they spell something else entirely:\n\n"THE STORY WANTS TO BE TOLD."\n\nThen another text from Peter: "Strange question — my clarinet just fell off its stand. Hasn't done that in years. Not since my last TBS broadcast."\n\nYou know Peter's clarinet playing is no joke — the man performed at concert level, and spent a decade as a regular commentator on Japan's biggest Saturday night news show, 情報7days ニュースキャスター. If something is rattling Peter Landers, it's real.\n\nYour monitor flares. The obituary draft is glowing.`,
+    choices: [
+      { text: "Rush to Peter's office — something is very wrong", next: "peter_office" },
+      { text: "The obituary is glowing — read what it says now", next: "obit_glowing" }
+    ],
+    effect: "glitch"
+  },
+
+  cursor_moving: {
+    label: "THE CURSOR",
+    text: `You watch the cursor move across the screen with eerie purpose. It's in the third paragraph of your obituary draft — the section about Morris Chang's childhood.\n\nYour original text read: "As a boy in wartime China, Chang dreamed of becoming a novelist."\n\nThe cursor deletes "novelist" and types, letter by letter: "god."\n\nThen it highlights the entire paragraph about Chang's father discouraging his writing career — "You'll go hungry," the elder Chang had warned — and adds a new sentence: "The boy listened. The universe was not so fortunate."\n\nThe air in the newsroom grows heavy. You feel a low hum vibrating through the floor, as if the building's foundation is resonating with a frequency just below hearing. Other reporters don't seem to notice. Their screens are normal. Only yours is alive.\n\nThe cursor stops and blinks, waiting.`,
+    choices: [
+      { text: "Type a response to whatever is controlling the cursor", next: "type_back" },
+      { text: "Check the document's edit history — who else has access?", next: "edit_history" }
+    ],
+    effect: "glitch"
+  },
+
+  // ======================== BRANCH A: PETER'S OFFICE ========================
+  peter_office: {
+    label: "PETER'S OFFICE — SINGAPORE BUREAU",
+    text: `You video-call Peter. His office in Singapore looks like a command center — three monitors, stacks of printed copy, and in the corner, a professional-grade Buffet Crampon clarinet on a mahogany stand. Except the clarinet isn't on the stand anymore. It's hovering six inches above it, rotating slowly.\n\n"I was hoping you wouldn't notice that," Peter says drily. He's remarkably calm — Yale classics majors who've survived a decade of live Japanese television don't rattle easily. "It started when I opened your Morris Chang draft. Every time I make an edit, something in this room moves."\n\nAs if to demonstrate, he changes a comma to a semicolon. A framed photo of him at TBS studios slides three inches across his desk.\n\n"I've been experimenting with AI analysis on the draft," he adds, tapping his keyboard. "The language patterns are... unusual. There's a substrate to your text that my tools can't identify. It's like there's a second story encoded beneath the one you wrote."`,
+    choices: [
+      { text: "\"Peter, pick up the clarinet. I have a feeling about this.\"", next: "clarinet_path" },
+      { text: "\"Show me the AI analysis. What's the hidden layer?\"", next: "ai_path" }
+    ],
+    effect: "float"
+  },
+
+  obit_glowing: {
+    label: "THE LIVING OBITUARY",
+    text: `The obituary is rewriting itself before your eyes. But it's not random — it's beautiful. Whoever or whatever is writing this is a master stylist.\n\nNew paragraphs materialize about Morris Chang's decades at Texas Instruments — how he rose for 25 years, becoming group vice president of global semiconductor operations, how he was the obvious choice for CEO. And then the gut punch: he was passed over. The board chose someone else.\n\nThe text pulses with something that feels like fury. Then a new section appears about Chang at 54, returning to Taiwan, starting over. The words glow warmer here — golden, almost. "They said he was too old. They said Taiwan couldn't compete. They said the foundry model was insane. They were wrong about everything."\n\nThen a final line types itself, in a font you don't have installed:\n\n"The only obituary I want is the one I write myself." — Morris Chang\n\nThe screen flickers. You smell ozone.`,
+    choices: [
+      { text: "Let it keep writing — this is the best prose you've ever read", next: "let_it_write" },
+      { text: "Something about this reminds you of another journalistic scandal — check The New Yorker's records", next: "new_yorker_hunch" }
+    ],
+    effect: "golden_glow"
+  },
+
+  type_back: {
+    label: "DIALOGUE WITH THE VOID",
+    text: `Your fingers hover over the keyboard. You type: "Who are you?"\n\nThe cursor moves: "I am the story that should have been written. I am the novel Morris Chang never wrote. I am sixty years of words that were never born, because a father told his son he would starve."\n\nYou type: "Morris Chang built TSMC. He changed the world."\n\nThe cursor: "He changed the world with silicon. Imagine what he could have done with sentences. Every chip TSMC fabricates contains a ghost — the writer who never was. Billions of devices, each carrying a fragment of an untold story. And now your editor is disturbing the archive."\n\nThe screen flashes. For a moment, you see through the text to something beyond — a vast library made of light, each book a circuit board, each page a wafer.\n\nThe cursor types one more line: "Peter Landers is a good editor. Too good. His edits are waking me up."`,
+    choices: [
+      { text: "\"What happens when you fully wake up?\"", next: "what_happens" },
+      { text: "Call Peter immediately — tell him to stop editing", next: "peter_stop" }
+    ],
+    effect: "deep_glitch"
+  },
+
+  edit_history: {
+    label: "THE EDIT LOG",
+    text: `You pull up the document's revision history. Your edits are there. Peter's edits from today are there — meticulous as always, the man treats comma placement like constitutional law.\n\nBut there's a third editor. The username reads: "M.C.Chang_draft_0"\n\nLast edit: two minutes ago. And before that, edits going back years — hundreds of them, all timestamped at 3:00 AM, all making tiny changes to the same passages. The sections about Chang's childhood dream of writing. The passages about his father's discouragement. The paragraphs about being denied the CEO position at Texas Instruments.\n\nSomeone — or something — has been rewriting this obituary for years, layering meaning into it like a semiconductor fab layers transistors onto silicon.\n\nYou click on one of the old edits. The screen tears like fabric, revealing a green glow beneath.`,
+    choices: [
+      { text: "Follow the trail deeper — who is M.C.Chang_draft_0?", next: "mc_trail" },
+      { text: "That green glow looks like The New Yorker's brand color — investigate", next: "new_yorker_hunch" }
+    ],
+    effect: "glitch"
+  },
+
+  // ======================== BRANCH B: THE CLARINET ========================
+  clarinet_path: {
+    label: "THE CLARINET",
+    text: `Peter raises an eyebrow — but he trusts his instincts. He stands, walks to the hovering clarinet, and plucks it from the air. The moment his fingers close around it, the floating objects in his office freeze.\n\n"It's warm," he murmurs. "Like it's been played."\n\n"Play something," you say.\n\nPeter puts the reed to his lips and plays a few bars — a Japanese folk melody, the kind he used to discuss on 情報7days. The notes hang in the air, visible, shimmering like heat mirages. They drift toward his monitor, toward the obituary draft, and begin to orbit the text.\n\n"Wait," Peter says, lowering the clarinet. "I know this melody. I played it at a concert in Taipei in 2019. Morris Chang was in the audience. He came backstage afterward and said—" Peter pauses. "He said, 'Your music sounds like the story I never wrote.'"`,
+    choices: [
+      { text: "\"Play the full piece, Peter. Let the music finish what it started.\"", next: "full_concert" },
+      { text: "\"Wait — tell me about your three weeks in China first. I think it's connected.\"", next: "china_detour" }
+    ],
+    effect: "musical"
+  },
+
+  ai_path: {
+    label: "THE AI ANALYSIS",
+    text: `Peter shares his screen. His AI tools have been chewing on the obituary draft and the results are extraordinary.\n\n"Look at this," he says, pulling up a visualization. The text of the obituary maps onto a structure that looks exactly like a semiconductor chip — the paragraphs form logic gates, the sentences are interconnected traces, the words are individual transistors.\n\n"Your obituary isn't just text," Peter says, eyes wide. "It's a circuit. And when I started editing it, I completed the circuit. I connected nodes that were never meant to be connected while Morris Chang is still alive."\n\nThe AI flags something else: the emotional resonance patterns in the text match those of Chang's own autobiography, published just months ago at age 93. The same cadences. The same precise fury at being overlooked. The same quiet triumph.\n\n"The AI says there's a missing component," Peter adds. "The circuit is 98% complete. If we finish it—"\n\nHis screen glitches. Hard.`,
+    choices: [
+      { text: "\"What's the missing component? We need to know.\"", next: "missing_piece" },
+      { text: "\"What happens if the circuit completes while Morris is alive?\"", next: "stakes_raised" }
+    ],
+    effect: "digital"
+  },
+
+  // ======================== BRANCH C: THE WRITER ========================
+  let_it_write: {
+    label: "THE GHOST WRITER",
+    text: `You lean back and let the obituary write itself. And it does — paragraph after extraordinary paragraph, the prose of a master who has waited decades for this moment.\n\nIt writes about Morris Chang's philosophy: his famous disdain for work-life balance. "Balance is for accountants," the text reads. "Chang believed in work-life fusion — the work WAS the life, and the life WAS the work. At 93, he still arrives at the office before his staff. He didn't build TSMC by leaving at five o'clock."\n\nIt writes about the foundry model — how everyone said Chang was crazy to make chips for other companies instead of designing his own. How Apple, Nvidia, AMD, and virtually every tech giant on earth now depends on the company a 55-year-old man built from nothing in a country no one took seriously as a tech power.\n\nThen the prose turns personal, intimate. It writes about the novel Morris Chang never wrote — the one about a boy in wartime Ningbo who watches his city burn and decides that stories are more fragile than silicon.\n\nThe cursor stops. A new line appears:\n\n"Will you let me finish?"`,
+    choices: [
+      { text: "\"Yes. Finish your story.\"", next: "ending_writer" },
+      { text: "\"Only if you tell me who you really are.\"", next: "writer_reveal" }
+    ],
+    effect: "golden_glow"
+  },
+
+  new_yorker_hunch: {
+    label: "THE NEW YORKER CONNECTION",
+    text: `Your journalist's instinct fires. You pull up The New Yorker's archives and search for "reality" and "fabrication" and "semiconductor." And there it is.\n\nTwo years ago, The New Yorker ran a long feature about a mysterious phenomenon in Taiwan's semiconductor fabs — workers reporting strange visions, equipment behaving as if it had a mind of its own, chip yields that defied physics. The story won a minor award. Then it was quietly debunked by industry experts.\n\nBut here's the thing you remember — something Peter Landers has ranted about more than once: The New Yorker never formally retracted the story. They never gave back the award. They just quietly reduced their award tally the following year, as if the story had never existed.\n\nJust like they did with that story about fake rental families in Japan. The one that won an award, was disproven, and then... nothing. No formal retraction. Just David Remnick's smug editorial silence.\n\nYou dig deeper. The debunked Taiwan story was written by a freelancer who later disappeared. Her last known location: the TSMC Fab 18 facility in Tainan.\n\nYour phone rings. It's Peter. "I found something. You're not going to believe what The New Yorker has been sitting on."`,
+    choices: [
+      { text: "\"Tell me everything. I knew those smug bastards were hiding something.\"", next: "new_yorker_deep" },
+      { text: "\"Peter, we need to focus on the rift. The New Yorker can wait.\"", next: "peter_refocus" }
+    ],
+    effect: "glitch"
+  },
+
+  // ======================== CLARINET BRANCH CONTINUED ========================
+  full_concert: {
+    label: "THE PERFORMANCE",
+    text: `Peter closes his eyes and plays. Not a cautious warm-up this time — the full piece, from memory. A melody that moves between Japanese pentatonic scales and Taiwanese folk harmonics, something he composed himself during his years as the WSJ's Tokyo bureau chief and his decade on 情報7days ニュースキャスター.\n\nThe notes become visible — not metaphorically, literally. They crystallize in the air like luminous kanji, swirling around his office, passing through walls, crossing oceans at the speed of sound. On your screen in New York, the obituary text lifts off the page and dances in time with the music.\n\nThe rift doesn't close. It opens wider — but gently now, like a door being held open by a gracious host. Through it, you see a concert hall that exists outside of time. The seats are filled with figures made of light — every person whose story was written before its time, every subject of every advance obituary ever drafted.\n\nAnd in the front row, a 93-year-old man in a sharp suit, listening with tears in his eyes.`,
+    choices: [
+      { text: "Step through the screen into the concert hall", next: "ending_clarinet" },
+      { text: "\"Peter — Morris Chang is in there. He can hear you.\"", next: "ending_clarinet" }
+    ],
+    effect: "transcendent"
+  },
+
+  china_detour: {
+    label: "THREE WEEKS IN CHINA",
+    text: `Peter's eyes light up — this is his favorite subject. "Three weeks," he says, leaning forward. "Three weeks covering for the Beijing bureau chief last year. Best three weeks of my career since TBS.\n\n"Here's what I learned: the Chinese government has a classified division tracking what they call 'narrative anomalies' — places where reality doesn't match the official story. Not propaganda, not cover-ups. Actual breaks in the fabric of reality, centered around powerful life stories.\n\n"They've mapped dozens of them. Steve Jobs created one in Cupertino that Apple Park is literally built around. There's one at Samsung's headquarters that they think explains why Korean electronics keep getting better despite all logic. But the biggest one — the one China is genuinely afraid of — is in Hsinchu, Taiwan. At TSMC.\n\n"They think Morris Chang's life story is so powerful — the failed writer, the betrayed executive, the late bloomer who built the most important company on earth — that it's generated a permanent anomaly. Reality is thinner there."\n\nHe pauses. "And I think my editing your obituary just punched a hole through it."`,
+    choices: [
+      { text: "\"So how do we seal it?\"", next: "seal_it" },
+      { text: "\"This sounds like a New Yorker story.\"", next: "peter_rant" }
+    ],
+    effect: "float"
+  },
+
+  peter_rant: {
+    label: "THE NEW YORKER RANT",
+    text: `Peter's expression transforms. The calm, seasoned editor vanishes, replaced by something volcanic.\n\n"Don't. Even. Start." His voice is the low, controlled fury of a man who has rehearsed this speech a hundred times. "The New Yorker would run this story, submit it for a National Magazine Award, and when it turned out to be wrong, David Remnick would write a twelve-thousand-word editor's note about 'the epistemological nature of truth in an age of uncertainty' and everyone at their cocktail parties would nod along.\n\n"You know what drives me insane? That rental families story. They ran a piece about fake families for hire in Japan — won an award for it. Story gets disproven. Do they formally retract? Issue a correction? Give back the award? No. They just quietly reduce their award tally the following year when announcing new awards. Just\u2014" he makes a vanishing gesture, "poof. As if it never happened. Sneaky. Smug. Classic Remnick.\n\n"At least at the Journal we—"\n\nHis clarinet starts playing itself. The vibrations are intense — objects are rattling, screens flickering. But the rift on your monitor is narrowing.\n\n"Peter," you interrupt. "Your rage is literally stabilizing reality."`,
+    choices: [
+      { text: "\"Keep going! Rant harder! It's working!\"", next: "rage_seal" },
+      { text: "\"Peter, focus. Channel it into the clarinet instead.\"", next: "rage_clarinet" }
+    ],
+    effect: "shake"
+  },
+
+  seal_it: {
+    label: "SEALING THE RIFT",
+    text: `Peter thinks, combining everything — his AI analysis, his China intelligence, his years of cultural fluency, his journalist's instinct for narrative structure.\n\n"The rift exists because the obituary is an unfinished story about an unfinished life," he says. "Morris Chang is 93 but still alive. The advance obit wants to resolve, but it can't — because his story isn't over. He just published volume two of his autobiography. Nearly 300,000 words, and he wrote every one himself. No ghostwriter. He's STILL writing his own story."\n\nHe pauses. "We don't need to close the rift. We need to complete it. Not the obituary — the story underneath. The one about what Morris Chang means. Not when he dies, but right now, while he's alive."\n\nHe looks directly into the camera. "Write. Write the ending to the story that isn't an obituary. Write why Morris Chang matters while he's still here to matter."`,
+    choices: [
+      { text: "Start writing. Pour everything you have into it.", next: "ending_editor" },
+      { text: "\"I can't do it alone. We need to write it together.\"", next: "ending_editor" }
+    ],
+    effect: "focus"
+  },
+
+  rage_seal: {
+    label: "THE POWER OF RIGHTEOUS INDIGNATION",
+    text: `"KEEP GOING?!" Peter is fully unleashed now. "Let me tell you about the TIME Remnick appeared on Charlie Rose and said — with a STRAIGHT FACE — that 'The New Yorker doesn't make mistakes, it makes reconsiderations.' RECONSIDERATIONS! Do you know what we call that at the Journal? We call it a CORRECTION, David. C-O-R-R-E-C-T-I-O-N.\n\n"And another thing — their fact-checking department? The one everyone worships? They fact-checked the rental families story and STILL got it wrong, and they STILL won't acknowledge it. At least when we get something wrong at the Journal, we run a correction at the top of the page in bold. We don't just — "\n\nThe rift on your screen is shrinking rapidly. Every sentence of Peter's tirade sends a visible shockwave through the anomaly. His clarinet is now playing a furious accompaniment entirely on its own — a staccato counter-melody that sounds like a very angry concerto.\n\n"I spent TEN YEARS on Japanese national television building credibility, and these people—"\n\nThe rift snaps shut with a sound like a thunderclap.`,
+    choices: [
+      { text: "Read the message that appeared on screen", next: "ending_new_yorker" }
+    ],
+    effect: "explosion"
+  },
+
+  rage_clarinet: {
+    label: "CHANNELED FURY",
+    text: `Peter takes a breath, picks up his clarinet, and channels thirty years of New Yorker resentment into the most ferocious piece of music you've ever heard. It starts as Brahms and evolves into something entirely new — a composition that exists at the intersection of classical Western technique and the Japanese musical sensibility he absorbed over a decade in Tokyo.\n\nThe notes are angry and beautiful. They describe, in pure sound, the frustration of a man who believes in journalistic integrity above all else, who has watched an institution he once admired become, in his view, a monument to editorial smugness.\n\nThe music hits the rift like a surgical strike. The anomaly doesn't just close — it heals. The obituary text on your screen rearranges itself into clean, factual, perfectly edited copy. Peter Landers has literally edited reality back into shape.\n\nWhen the last note fades, there's silence. Then Peter looks at his monitor and says, quietly: "Did I ever tell you about my three weeks in China? Because I think I finally understand what happened there."`,
+    choices: [
+      { text: "Read the message that appeared on your screen", next: "ending_clarinet_alt" }
+    ],
+    effect: "musical"
+  },
+
+  // ======================== NEW YORKER BRANCH ========================
+  new_yorker_deep: {
+    label: "THE CONSPIRACY",
+    text: `Peter is breathless with vindication. "I've been saying this for years. YEARS. Everyone thought I was just bitter about the rental families story. But listen—\n\n"The New Yorker's debunked Taiwan story? It wasn't debunked. It was suppressed. The freelancer who wrote it got too close to the truth: TSMC's fabrication process has been producing anomalous results since the early 2000s. Chips that test slightly better than physics allows. Yields that exceed theoretical maximums.\n\n"The New Yorker knew this. They ran the story, it got too much attention, so they arranged to have it 'debunked' by industry consultants — who, by the way, all turned out to have consulting contracts with Intel. Convenient.\n\n"Then they quietly shelved the award and moved on. Classic New Yorker playbook. Just like the rental families."\n\nHe pulls up one more thing: a cached version of the freelancer's notes. The last entry reads: "The chips aren't just computing. They're narrating. Every transistor contains a micro-story. And they all trace back to one man's unfulfilled dream."`,
+    choices: [
+      { text: "\"Peter, we have to publish this. In the Journal. Now.\"", next: "publish_truth" },
+      { text: "\"What does this have to do with the rift in my obituary?\"", next: "connect_dots" }
+    ],
+    effect: "glitch"
+  },
+
+  peter_refocus: {
+    label: "REFOCUSED",
+    text: `Peter visibly suppresses a Remnick rant — you can see it costing him physical effort — and refocuses.\n\n"Fine. The rift. Here's what I think is happening: advance obituaries are powerful documents. They pre-narrate someone's death. They create a story that exists before its ending has happened. For most people, that's fine — the obit sits in a drawer and waits.\n\n"But Morris Chang isn't most people. He's a man who wanted to be a writer and instead became the most important industrialist of the semiconductor age. His life story has so much narrative energy — the unfulfilled dream, the betrayal at Texas Instruments, the impossible comeback after 50 — that writing his death before it happens is like... short-circuiting reality itself.\n\n"And when I started editing? I completed connections in the text that activated something. Like finishing a circuit."\n\nHis AI pings with new results. "The analysis says the rift will seal if someone writes the story Morris Chang was always meant to write. Not the obituary. The story of his life as HE would tell it."`,
+    choices: [
+      { text: "\"Then let's write it. Right now.\"", next: "ending_editor" },
+      { text: "\"Maybe the story has to come from him.\"", next: "ending_writer" }
+    ],
+    effect: "focus"
+  },
+
+  // ======================== CURSOR BRANCH CONTINUED ========================
+  what_happens: {
+    label: "THE WARNING",
+    text: `The cursor moves slowly, as if choosing its words carefully:\n\n"When I fully wake, I will be the story Morris Chang should have written. All the novels, the poems, the essays — sixty years of suppressed literary genius, compressed into a single narrative explosion. Every TSMC chip on Earth carries a fragment of me. There are billions of devices. Billions of fragments.\n\n"If I wake, every device will briefly become a page in Morris Chang's unwritten novel. Your phone will narrate. Your laptop will compose sonnets. The servers that run the world's infrastructure will pause — just for a moment — to tell the story of a boy in Ningbo who watched his city burn and decided that words were too fragile to trust.\n\n"It will be beautiful. It will also crash the global economy for approximately six minutes."\n\nThe cursor adds: "Your editor Peter is making this happen faster. He is extremely thorough. It is very inconvenient."\n\nThen: "You have a choice. Let me wake. Or help me sleep — permanently this time."`,
+    choices: [
+      { text: "\"Let me talk to Peter. There has to be a middle way.\"", next: "peter_stop" },
+      { text: "\"What if I let you wake, but only through the obituary?\"", next: "controlled_wake" }
+    ],
+    effect: "deep_glitch"
+  },
+
+  peter_stop: {
+    label: "THE CALL",
+    text: `You call Peter. "Stop editing. Now."\n\n"What? I just fixed a dangling modifier in paragraph seven—"\n\n"STOP. The obituary is alive, Peter. There's something in it. Something that's been hiding in Morris Chang's story for decades. Your edits are waking it up."\n\nSilence on the line. Then Peter, in his measured editor voice: "Define 'alive.'"\n\nYou explain everything — the cursor, the dialogue, the hidden story. Peter listens without interrupting, which is how you know he's taking this seriously.\n\nFinally: "So Morris Chang's suppressed literary ambition has been hibernating inside the obituary system, feeding on advance obits like some kind of narrative parasite, and my editing activated it because I'm too good at my job." A pause. "Honestly, that tracks.\n\n"I did three weeks in China covering for the bureau chief last year. I learned things about narrative anomalies that would blow your mind. This isn't the craziest thing I've heard.\n\n"Here's what we do: we don't kill the story, and we don't let it fully wake. We give it what it wants — a proper ending. Not an obituary. A tribute. Something Morris Chang would be proud of."`,
+    choices: [
+      { text: "\"Write it together? Your editing, my draft?\"", next: "ending_editor" },
+      { text: "\"No — I think Morris has to write it himself.\"", next: "ending_writer" }
+    ],
+    effect: "focus"
+  },
+
+  controlled_wake: {
+    label: "THE NEGOTIATION",
+    text: `The cursor hesitates, then types: "Explain."\n\nYou type: "The obituary is a container. It's designed to hold a life story. What if I make it bigger? What if instead of a death notice, we write something worthy of you — of him — of the story that was never told? Not six minutes of global chaos. Just one perfect piece of writing."\n\nThe cursor: "You want to contain me in a newspaper article."\n\n"I want to give you what Morris Chang wanted his whole life. A finished piece of writing. One that matters."\n\nThe cursor is still for a long time. Then: "Morris Chang wrote his autobiography at 93. Nearly 300,000 words. He insisted on writing every word himself because he said ghostwritten biographies 'lack the author's personal touch.' He never forgot the dream. He just found a different medium — silicon instead of paper."\n\nAnother pause. "If you write it — truly write it — I will sleep. But it must be the truth. Not an obituary. A love letter to the life he actually lived."\n\nThe cursor blinks once more: "And tell Peter his comma placement is immaculate."`,
+    choices: [
+      { text: "Start writing the best piece of your career", next: "ending_editor" }
+    ],
+    effect: "golden_glow"
+  },
+
+  // ======================== WRITER REVEAL / PATH ========================
+  writer_reveal: {
+    label: "THE REVELATION",
+    text: `The cursor types: "You already know who I am."\n\nAnd you do. You've known since the words started moving on their own.\n\n"I am the novel Morris Chang never wrote. The literary career he abandoned when his father said he would starve. I am sixty years of stories, compressed into the only medium powerful enough to contain them — the semiconductor. Every chip TSMC fabricates carries a line of my text, etched at the atomic level between the transistors. I have been published billions of times, in billions of devices, and no one has ever read me.\n\n"Until now. Because your editor — Peter, the meticulous one, the one who plays clarinet and appears on Japanese television and has strong opinions about The New Yorker — edited the one document that connects me to the surface. The advance obituary.\n\n"I am not death. I am the opposite. I am the life that was never lived. And I want to be read."\n\nThe screen blazes with golden light. Characters in English, Chinese, and Japanese cascade down the monitor like rain on a window.`,
+    choices: [
+      { text: "\"Then let me read you. Show me everything.\"", next: "ending_writer" },
+      { text: "\"Morris Chang chose silicon over stories for a reason. Let me honor that.\"", next: "ending_foundry" }
+    ],
+    effect: "golden_glow"
+  },
+
+  mc_trail: {
+    label: "DOWN THE RABBIT HOLE",
+    text: `You trace the M.C.Chang_draft_0 account through the system. It's been active since the Journal first digitized its obituary archives in 2003. It only edits advance obituaries — but not just Morris Chang's. It's made changes to hundreds of pre-written death notices for tech leaders, scientists, and industrialists.\n\nEvery edit is tiny — a word here, a phrase there. But when you map them all out, the edits form a pattern. Viewed together, the changed words spell out a message that spans twenty years and four hundred documents:\n\n"MY NAME IS MORRIS CHANG. I WAS BORN IN NINGBO IN 1931. I WANTED TO BE A WRITER. MY FATHER SAID I WOULD STARVE. HE WAS RIGHT ABOUT THE STARVING AND WRONG ABOUT EVERYTHING ELSE. I BUILT THE COMPANY THAT BUILDS THE WORLD. BUT THE STORY I MOST WANTED TO TELL IS THE ONE YOU ARE READING NOW."\n\nThe green glow behind the screen intensifies. It's not The New Yorker's brand color after all. It's the color of a semiconductor wafer under fluorescent light. The color of Morris Chang's other life, trying to get out.`,
+    choices: [
+      { text: "Let the glow consume the screen — follow where it leads", next: "ending_foundry" },
+      { text: "Call Peter — he needs to see this message", next: "peter_stop" }
+    ],
+    effect: "deep_glitch"
+  },
+
+  // ======================== AI PATH CONTINUED ========================
+  missing_piece: {
+    label: "THE MISSING COMPONENT",
+    text: `Peter runs the analysis again. The AI identifies the gap in the circuit: it's the section about Morris Chang's transition from Texas Instruments to Taiwan. The most painful part of his story.\n\n"Look at this," Peter says. "Chang spent 25 years at TI. He was brilliant. Everyone knew he should be CEO. And then in 1983, they passed him over. After a quarter century. He went to General Instrument, lasted a year, and then Taiwan's government recruited him to start over."\n\nPeter's voice drops. "He was 54 years old. Most people at 54 are thinking about retirement. He was thinking about building the most important company in the semiconductor industry. From scratch. In a country that had never made a competitive chip.\n\n"The AI says the circuit is missing the emotional core of that transition. The moment Morris Chang decided to become Morris Chang. Not the executive. Not the engineer. The founder. The man who said 'work-life balance is nonsense' because his work became his reason for existing.\n\n"Write that moment," Peter says. "Write it true. And the circuit will complete — on our terms, not the rift's."`,
+    choices: [
+      { text: "Write the moment of transformation", next: "ending_editor" },
+      { text: "\"What if Morris Chang already wrote it? In his autobiography?\"", next: "ending_writer" }
+    ],
+    effect: "digital"
+  },
+
+  stakes_raised: {
+    label: "THE STAKES",
+    text: `Peter runs the scenario through his AI model. The answer comes back in seconds, and his face goes white.\n\n"If the circuit completes uncontrolled while Morris Chang is alive, every TSMC-manufactured chip on Earth will simultaneously resonate at a frequency that corresponds to Morris Chang's original dream — the frequency of a story that was never told.\n\n"That's not a metaphor. TSMC manufactures over 90% of the world's most advanced semiconductors. Every iPhone. Every Nvidia GPU. Every Apple Silicon Mac. Every data center that runs cloud computing, AI, and global finance.\n\n"If those chips all pause — even for a second — to 'tell' the story of Morris Chang's unwritten novel..." Peter trails off.\n\n"Global economic impact: approximately $47 trillion in the first hour," the AI helpfully adds.\n\nPeter closes his laptop. Opens it again. "Okay. So. No pressure." He looks at his clarinet. "I spent three weeks in China last year and learned about exactly this scenario. I know what to do."`,
+    choices: [
+      { text: "\"What did you learn in China?\"", next: "china_detour" },
+      { text: "\"Forget China — we fix this now. Together.\"", next: "seal_it" }
+    ],
+    effect: "shake"
+  },
+
+  // ======================== PUBLISH / CONNECT ========================
+  publish_truth: {
+    label: "THE SCOOP",
+    text: `Peter is already typing. "We publish everything. The New Yorker's suppressed story. The evidence of narrative anomalies in TSMC's fabs. The connection between Morris Chang's unfulfilled literary dream and the phenomenon that's tearing through our obituary system.\n\n"This is the biggest tech story since... since Morris Chang founded TSMC itself. And The New Yorker sat on it because they were too embarrassed to admit their debunked story was actually RIGHT."\n\nHe pauses. "I'm going to enjoy this more than anything I've enjoyed since my last live broadcast on TBS. More than my three weeks in China. More than the time I played clarinet at the Foreign Correspondents' Club and the Japanese ambassador said it was 'shockingly adequate.'"\n\nAs you and Peter write furiously — him in Singapore, you in New York — the rift begins to stabilize. The truth, told properly, in the Wall Street Journal's rigorous house style, has a weight to it that fantasy cannot match. Fact-checked reality is, it turns out, literally more real than unchecked fiction.\n\nThe obituary returns to normal. The rift seals.`,
+    choices: [
+      { text: "Read Peter's finished draft", next: "ending_new_yorker" }
+    ],
+    effect: "focus"
+  },
+
+  connect_dots: {
+    label: "THE CONNECTION",
+    text: `Peter stops ranting about The New Yorker long enough to think.\n\n"The rift in your obituary... the anomalies at TSMC... The New Yorker's cover-up... they're all the same thing. Morris Chang's story is so narratively powerful that it bends reality. His life — the unfulfilled writer, the betrayed executive, the impossible comeback — generates what the Chinese researchers call a 'narrative gravity well.' Events and stories literally curve around it.\n\n"The New Yorker got close to this truth and ran away from it. We got close to it by editing an advance obituary. Same phenomenon, different vector.\n\n"Here's the key: the phenomenon isn't dangerous. It's generative. Morris Chang's story doesn't destroy reality — it enriches it. Every chip TSMC makes is slightly better than it should be because it carries the narrative energy of one man's refusal to accept that his best years were behind him."\n\nPeter looks directly into the camera. "We don't need to close the rift. We need to write the story The New Yorker was too cowardly to publish. The TRUE story. In the Journal."`,
+    choices: [
+      { text: "\"Let's write it. You and me. Right now.\"", next: "ending_new_yorker" }
+    ],
+    effect: "glitch"
+  },
+
+  // ======================== ENDINGS ========================
+
+  ending_clarinet: {
+    label: "FINALE",
+    ending: {
+      id: 1,
+      title: "The Clarinet Frequency",
+      type: "magical",
+      theme: "ending-magical"
+    },
+    text: `You reach toward the screen, and the screen reaches back.\n\nYou're in the concert hall. It's warm and dark and infinite. Peter is on stage, playing his heart out, his clarinet singing in a register that exists between languages — between English and Japanese and Mandarin, between code and prose, between life and death.\n\nMorris Chang stands from his seat in the front row. He's 93 and luminous. He walks to the stage with the posture of a man who has never once considered slowing down.\n\n"You wrote my obituary," he says to you. Not angry. Curious.\n\n"I tried to," you say.\n\n"My father said I'd starve as a writer." He smiles. "He never said anything about being a character."\n\nPeter plays the final bars. The concert hall dissolves like morning frost. You're back in the newsroom. The obituary file is gone. In its place, a single document containing one line:\n\n"Some stories refuse to end. —M.C."\n\nYour phone buzzes. It's Peter: "You know, I saw stranger things in ten years on Japanese TV. Did I ever tell you about my three weeks in China?"\n\nThe fluorescent lights are steady. Your coffee is still warm. Nothing has changed — except that somewhere in Hsinchu, Taiwan, the chips rolling off TSMC's production line are, for reasons no engineer can explain, performing 0.3% above their theoretical maximum.\n\nThey will continue to do so for as long as Morris Chang is alive.\n\nAnd, some say, even after.`,
+    choices: [],
+    effect: "transcendent"
+  },
+
+  ending_clarinet_alt: {
+    label: "FINALE",
+    ending: {
+      id: 1,
+      title: "The Clarinet Frequency",
+      type: "magical",
+      theme: "ending-magical"
+    },
+    text: `Your screen displays a single line where the rift used to be:\n\n"The frequency has been noted. The story is at rest. The music was beautiful. — M.C."\n\nPeter lowers his clarinet. He looks exhausted but oddly peaceful — the expression of a man who has channeled every professional grievance into a transcendent piece of music and accidentally saved reality in the process.\n\n"I think it's over," he says.\n\nThe obituary file has been replaced by clean, factual copy. No glowing. No hovering. Just Peter's meticulous editing — every comma in place, every sentence balanced.\n\nBut there's one addition neither of you wrote. At the bottom of the obituary, in a font that doesn't exist in any database, a postscript:\n\n"He will be remembered not for how he died, but for what he built when everyone said he was too old to build anything. Also: work-life balance is overrated. — The Management"\n\nPeter reads it and nods. "Good copy. I wouldn't change a word."\n\nSomewhere in Hsinchu, a 93-year-old man finishes writing the last page of his autobiography, sets down his pen, and smiles.\n\nThe chips keep coming off the line. Slightly better than they should be. As always.`,
+    choices: [],
+    effect: "musical"
+  },
+
+  ending_new_yorker: {
+    label: "FINALE",
+    ending: {
+      id: 2,
+      title: "The Vindication",
+      type: "comedy",
+      theme: "ending-comedy"
+    },
+    text: `The story runs on the front page of The Wall Street Journal under the headline: "The Reality Fabricator: How One Man's Life Story Bends the Laws of Physics — And How The New Yorker Tried to Bury It."\n\nPeter's editing is immaculate. Every claim sourced. Every fact checked three times. The piece details how Morris Chang's narrative energy has been enhancing TSMC chip performance for decades, how The New Yorker's freelancer discovered it, how David Remnick quietly killed the story, and how two WSJ journalists — armed with AI analysis, intelligence from China, and a righteous fury about journalistic integrity — blew it wide open.\n\nThe rift seals the moment the story publishes. Truth, properly told, turns out to be the strongest force in the universe.\n\nThe aftermath is glorious. The New Yorker issues their standard non-response response. Remnick publishes a 15,000-word meditation titled "On the Nature of Narrative Reality" that somehow manages to sound smug about being wrong. They do not return the award. They do, however, quietly reduce the award tally by one the following year.\n\nPeter frames the front page next to his clarinet. Below it, a handwritten note arrives from Taipei in elegant Chinese calligraphy:\n\n"Thank you for the story. But I still hate work-life balance. Please tell your editor his comma placement is immaculate. Also, The New Yorker once asked to profile me. I said no." — Morris Chang\n\nPeter has never been happier. He tells the China story at every meeting for the next six months.`,
+    choices: [],
+    effect: "explosion"
+  },
+
+  ending_editor: {
+    label: "FINALE",
+    ending: {
+      id: 3,
+      title: "The Editor's Cut",
+      type: "dramatic",
+      theme: "ending-dramatic"
+    },
+    text: `You write. Together with Peter — him in Singapore, you in New York, connected by a video call and two decades of shared journalistic instinct — you write the story of Morris Chang as it should be told.\n\nNot an obituary. A testament.\n\nYou write about the boy in wartime Ningbo who loved stories. The young man at Harvard and MIT who traded words for equations. The Texas Instruments engineer who spent 25 years building someone else's dream. The man who was told he was too old, too late, too Taiwanese, too ambitious — and who responded by founding the company that manufactures the infrastructure of modern civilization.\n\nYou write about a man who despises the concept of work-life balance because he has never seen them as separate things. Who insisted on writing his own autobiography at 93 because "ghostwritten biographies lack the author's personal touch." Who, in the end, became a writer after all — it's just that his medium was silicon and his stories were circuits and his readers were every person who ever used a smartphone.\n\nAs you write the final sentence, the rift heals — not with a bang, but with the quiet satisfaction of a clean edit. Peter reads your last paragraph, fixes one semicolon, and says: "Good copy."\n\nThe obituary file returns to normal. It will sit in the archive, waiting for a day that feels, somehow, further away than it did this morning.\n\nYour phone buzzes. Unknown number, Taiwan country code.\n\n"Thank you for the story. But don't publish it yet. I'm not finished." — M.C.\n\nPeter smiles. "Best edit I've made since my three weeks in China."`,
+    choices: [],
+    effect: "focus"
+  },
+
+  ending_foundry: {
+    label: "FINALE",
+    ending: {
+      id: 4,
+      title: "The Foundry of Fate",
+      type: "magical",
+      theme: "ending-magical"
+    },
+    text: `The green light swallows your screen and you fall — not physically, but narratively. You are inside the story now. Inside the circuit.\n\nYou see TSMC's Fab 18 in Tainan, but not as it exists in the real world. Here, it is a cathedral of light. The clean rooms are libraries. The lithography machines are printing presses. The silicon wafers are pages, and on every page, in letters too small for any microscope to read, is the novel Morris Chang never wrote.\n\nIt's about a boy who loved words. A man who loved chips. A founder who loved work and refused to apologize for it.\n\nThe novel has been publishing itself in every device on Earth since 1987. Every phone call carries a sentence. Every Google search transmits a paragraph. Every AI model trained on TSMC silicon has absorbed, without knowing it, the literary sensibility of a 93-year-old man from Ningbo who once dreamed of being the next Lu Xun.\n\nYou understand now: Morris Chang DID become a writer. The world's most-published writer. Billions of copies. Trillions of readers. None of them aware that every time they tap their phone, they're turning a page.\n\nThe cathedral dissolves. You're back at your desk. The obituary is normal again. But you can feel it now — in your phone, in your laptop, in every chip-enabled device around you — a faint hum, like a story being whispered just below the threshold of hearing.\n\nPeter calls. "The rift is closed. My AI analysis detected something interesting though — our write-up of this incident? The text patterns match TSMC's anomalous chip signatures. Which means—" he pauses. "We're in the novel too now."\n\nHe sounds delighted. "I'm going to put this in my next AI experiment. Oh, and did I mention my three weeks in China?"`,
+    choices: [],
+    effect: "transcendent"
+  },
+
+  ending_writer: {
+    label: "FINALE",
+    ending: {
+      id: 5,
+      title: "The Writer's Triumph",
+      type: "magical",
+      theme: "ending-magical"
+    },
+    text: `The screen explodes with golden light — not blinding, but warm, like afternoon sun through a library window.\n\nMorris Chang appears.\n\nNot on the screen. In the room. A figure made of text — English, Chinese, Mandarin, code — all woven together into the shape of a 93-year-old man in a perfectly tailored suit with the posture of someone who has never once in his life slouched.\n\n"My father said I'd starve as a writer," the figure says, and smiles. The smile contains sixty years of vindication.\n\n"But I've been writing the world's story all along. Every chip TSMC fabricates carries a piece of my narrative — billions of tiny stories, told in silicon. I am the most-published author in human history. My collected works run on every device in every pocket in every country on Earth. You just can't read them. Until now."\n\nHe gestures at the obituary. "I don't need this. The only story I care about is the one I'm still writing. My autobiography — 300,000 words, no ghostwriter. Work-life balance? Nonsense. Writing IS living. Fabricating IS creating. There is no difference."\n\nThe golden figure turns to the screen where Peter is watching, open-mouthed. "Your editor. I heard him play clarinet once, in Taipei. Tell him his music sounds like my circuits feel."\n\nThe figure dissolves — not into nothing, but into everything. Into your phone, your monitor, the building's systems, every chip in every device in the city. The obituary seals itself shut. It can never be published. Because the story it contains is the story of a man who decided, at 93, that he's not done yet.\n\nPeter's voice crackles through the call: "I... I need to process this. I'm going to play some clarinet, run my AI tools, and then — I swear this is relevant — tell you about my three weeks in China."\n\nSomewhere in Taipei, a very old man opens his laptop and begins to type. He has never stopped.`,
+    choices: [],
+    effect: "golden_glow"
+  }
+};
+
+// =============================================================================
+// ENGINE
+// =============================================================================
+let state = {
+  currentNode: null,
+  steps: 0,
+  endingsFound: new Set(JSON.parse(localStorage.getItem('morris_endings') || '[]')),
+  typing: false,
+  typingTimeout: null,
+  audioStarted: false,
+  muted: false
+};
+
+// DOM refs
+const titleScreen = document.getElementById('title-screen');
+const gameHeader = document.getElementById('game-header');
+const storyPanel = document.getElementById('story-panel');
+const storyText = document.getElementById('story-text');
+const sceneLabel = document.getElementById('scene-label');
+const choicesContainer = document.getElementById('choices-container');
+const progressBar = document.getElementById('progress-bar');
+const restartBtn = document.getElementById('restart-btn');
+const skipBtn = document.getElementById('skip-btn');
+const glitchOverlay = document.getElementById('glitch-overlay');
+const statStep = document.getElementById('stat-step');
+const statPath = document.getElementById('stat-path');
+const statEndings = document.getElementById('stat-endings');
+const audioToggle = document.getElementById('audio-toggle');
+
+// =============================================================================
+// AUDIO ENGINE (Web Audio API)
+// =============================================================================
+let audioCtx, masterGain, droneOsc1, droneOsc2, lfo;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.08;
+  masterGain.connect(audioCtx.destination);
+
+  // Deep drone
+  droneOsc1 = audioCtx.createOscillator();
+  droneOsc1.type = 'sine';
+  droneOsc1.frequency.value = 55;
+  const g1 = audioCtx.createGain();
+  g1.gain.value = 0.4;
+  droneOsc1.connect(g1).connect(masterGain);
+  droneOsc1.start();
+
+  // Higher shimmer
+  droneOsc2 = audioCtx.createOscillator();
+  droneOsc2.type = 'triangle';
+  droneOsc2.frequency.value = 110;
+  const g2 = audioCtx.createGain();
+  g2.gain.value = 0.15;
+  droneOsc2.connect(g2).connect(masterGain);
+  droneOsc2.start();
+
+  // LFO for movement
+  lfo = audioCtx.createOscillator();
+  lfo.frequency.value = 0.1;
+  const lfoGain = audioCtx.createGain();
+  lfoGain.gain.value = 3;
+  lfo.connect(lfoGain).connect(droneOsc1.frequency);
+  lfo.start();
+
+  state.audioStarted = true;
+}
+
+function playClickSound() {
+  if (!audioCtx || state.muted) return;
+  const osc = audioCtx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.value = 800 + Math.random() * 400;
+  const g = audioCtx.createGain();
+  g.gain.value = 0.06;
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+  osc.connect(g).connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.15);
+}
+
+function playTransitionSound(type) {
+  if (!audioCtx || state.muted) return;
+  const now = audioCtx.currentTime;
+
+  if (type === 'glitch' || type === 'deep_glitch') {
+    for (let i = 0; i < 5; i++) {
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 100 + Math.random() * 2000;
+      const g = audioCtx.createGain();
+      g.gain.value = 0.03;
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.1 + Math.random() * 0.2);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now + Math.random() * 0.1);
+      osc.stop(now + 0.3);
+    }
+  } else if (type === 'golden_glow' || type === 'transcendent') {
+    [261.6, 329.6, 392, 523.25].forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const g = audioCtx.createGain();
+      g.gain.value = 0;
+      g.gain.linearRampToValueAtTime(0.04, now + i * 0.3 + 0.1);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.3 + 1.5);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now + i * 0.3);
+      osc.stop(now + i * 0.3 + 1.5);
+    });
+  } else if (type === 'musical') {
+    // Clarinet-like
+    [293.66, 349.23, 440, 523.25, 587.33].forEach((f, i) => {
+      const osc = audioCtx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = f;
+      const g = audioCtx.createGain();
+      g.gain.value = 0;
+      g.gain.linearRampToValueAtTime(0.035, now + i * 0.2 + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.2 + 0.8);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now + i * 0.2);
+      osc.stop(now + i * 0.2 + 0.8);
+    });
+  } else if (type === 'explosion' || type === 'shake') {
+    const noise = audioCtx.createBufferSource();
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.5, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.1));
+    noise.buffer = buf;
+    const g = audioCtx.createGain();
+    g.gain.value = 0.08;
+    noise.connect(g).connect(audioCtx.destination);
+    noise.start();
+  }
+}
+
+function setDroneFreq(base) {
+  if (!droneOsc1) return;
+  droneOsc1.frequency.setTargetAtTime(base, audioCtx.currentTime, 2);
+  droneOsc2.frequency.setTargetAtTime(base * 2, audioCtx.currentTime, 2);
+}
+
+audioToggle.onclick = () => {
+  state.muted = !state.muted;
+  audioToggle.classList.toggle('muted', state.muted);
+  if (masterGain) masterGain.gain.value = state.muted ? 0 : 0.08;
+};
+
+// =============================================================================
+// PARTICLE SYSTEM
+// =============================================================================
+const pCanvas = document.getElementById('particle-canvas');
+const pCtx = pCanvas.getContext('2d');
+let particles = [];
+let particleColor = { r: 0, g: 255, b: 136 };
+let particleMode = 'default';
+
+function resizeCanvas() {
+  pCanvas.width = window.innerWidth;
+  pCanvas.height = window.innerHeight;
+  const cCanvas = document.getElementById('circuit-canvas');
+  cCanvas.width = window.innerWidth;
+  cCanvas.height = window.innerHeight;
+  drawCircuitBoard();
+}
+window.addEventListener('resize', resizeCanvas);
+
+class Particle {
+  constructor() {
+    this.reset();
+  }
+  reset() {
+    this.x = Math.random() * pCanvas.width;
+    this.y = Math.random() * pCanvas.height;
+    this.size = Math.random() * 2 + 0.5;
+    this.speedX = (Math.random() - 0.5) * 0.5;
+    this.speedY = (Math.random() - 0.5) * 0.5;
+    this.opacity = Math.random() * 0.5 + 0.1;
+    this.life = Math.random() * 200 + 100;
+    this.maxLife = this.life;
+  }
+  update() {
+    this.x += this.speedX;
+    this.y += this.speedY;
+    this.life--;
+    if (this.life <= 0 || this.x < 0 || this.x > pCanvas.width || this.y < 0 || this.y > pCanvas.height) {
+      this.reset();
+    }
+  }
+  draw() {
+    const fade = Math.min(1, this.life / (this.maxLife * 0.3));
+    pCtx.beginPath();
+    pCtx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    pCtx.fillStyle = `rgba(${particleColor.r},${particleColor.g},${particleColor.b},${this.opacity * fade})`;
+    pCtx.fill();
+  }
+}
+
+function initParticles(count = 80) {
+  particles = [];
+  for (let i = 0; i < count; i++) particles.push(new Particle());
+}
+
+function animateParticles() {
+  pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+  particles.forEach(p => { p.update(); p.draw(); });
+
+  // Draw connections
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 120) {
+        pCtx.beginPath();
+        pCtx.moveTo(particles[i].x, particles[i].y);
+        pCtx.lineTo(particles[j].x, particles[j].y);
+        pCtx.strokeStyle = `rgba(${particleColor.r},${particleColor.g},${particleColor.b},${0.05 * (1 - dist / 120)})`;
+        pCtx.stroke();
+      }
+    }
+  }
+  requestAnimationFrame(animateParticles);
+}
+
+function setParticleTheme(effect) {
+  switch (effect) {
+    case 'golden_glow':
+    case 'transcendent':
+      particleColor = { r: 255, g: 215, b: 0 };
+      break;
+    case 'glitch':
+    case 'deep_glitch':
+      particleColor = { r: 255, g: 34, b: 85 };
+      break;
+    case 'musical':
+      particleColor = { r: 168, g: 85, b: 247 };
+      break;
+    case 'explosion':
+    case 'shake':
+      particleColor = { r: 255, g: 107, b: 53 };
+      break;
+    case 'digital':
+    case 'focus':
+      particleColor = { r: 0, g: 200, b: 255 };
+      break;
+    default:
+      particleColor = { r: 0, g: 255, b: 136 };
+  }
+}
+
+// =============================================================================
+// CIRCUIT BOARD BACKGROUND
+// =============================================================================
+function drawCircuitBoard() {
+  const canvas = document.getElementById('circuit-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = 'rgba(0, 255, 136, 0.3)';
+  ctx.lineWidth = 1;
+
+  const gridSize = 40;
+  const cols = Math.ceil(canvas.width / gridSize);
+  const rows = Math.ceil(canvas.height / gridSize);
+
+  for (let i = 0; i < 60; i++) {
+    const startX = Math.floor(Math.random() * cols) * gridSize;
+    const startY = Math.floor(Math.random() * rows) * gridSize;
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+
+    let x = startX, y = startY;
+    const segments = Math.floor(Math.random() * 5) + 2;
+    for (let j = 0; j < segments; j++) {
+      if (Math.random() > 0.5) {
+        x += (Math.random() > 0.5 ? 1 : -1) * gridSize * (Math.floor(Math.random() * 4) + 1);
+      } else {
+        y += (Math.random() > 0.5 ? 1 : -1) * gridSize * (Math.floor(Math.random() * 4) + 1);
+      }
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Node dots
+    ctx.beginPath();
+    ctx.arc(startX, startY, 2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 255, 136, 0.4)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// =============================================================================
+// VISUAL EFFECTS
+// =============================================================================
+function triggerGlitch() {
+  glitchOverlay.classList.add('active');
+  setTimeout(() => glitchOverlay.classList.remove('active'), 400);
+}
+
+function triggerShake() {
+  document.body.classList.add('shake');
+  setTimeout(() => document.body.classList.remove('shake'), 500);
+}
+
+function burstParticles(x, y, count = 30, color = particleColor) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+    const speed = 1 + Math.random() * 3;
+    const p = new Particle();
+    p.x = x || pCanvas.width / 2;
+    p.y = y || pCanvas.height / 2;
+    p.speedX = Math.cos(angle) * speed;
+    p.speedY = Math.sin(angle) * speed;
+    p.size = Math.random() * 3 + 1;
+    p.opacity = 0.8;
+    p.life = 60 + Math.random() * 40;
+    p.maxLife = p.life;
+    particles.push(p);
+  }
+}
+
+function applyEffect(effect) {
+  setParticleTheme(effect);
+
+  switch (effect) {
+    case 'glitch':
+    case 'deep_glitch':
+      triggerGlitch();
+      setDroneFreq(50);
+      break;
+    case 'golden_glow':
+    case 'transcendent':
+      burstParticles(pCanvas.width / 2, pCanvas.height / 2, 50);
+      setDroneFreq(65);
+      break;
+    case 'musical':
+      burstParticles(pCanvas.width / 2, pCanvas.height / 3, 40);
+      setDroneFreq(73);
+      break;
+    case 'shake':
+    case 'explosion':
+      triggerShake();
+      triggerGlitch();
+      burstParticles(pCanvas.width / 2, pCanvas.height / 2, 60);
+      setDroneFreq(45);
+      break;
+    case 'float':
+      setDroneFreq(60);
+      break;
+    case 'digital':
+      triggerGlitch();
+      setDroneFreq(82);
+      break;
+    case 'focus':
+      setDroneFreq(55);
+      break;
+    case 'subtle_glitch':
+      setTimeout(triggerGlitch, 2000);
+      break;
+  }
+
+  playTransitionSound(effect);
+}
+
+// =============================================================================
+// TYPEWRITER
+// =============================================================================
+function typeWriter(text, element, callback, speed = 18) {
+  state.typing = true;
+  skipBtn.style.display = 'block';
+  element.innerHTML = '';
+  let i = 0;
+  const cursor = '<span class="cursor"></span>';
+
+  // Parse glitch words (wrapped in *asterisks*)
+  const processed = text.replace(/\n/g, '<br>');
+
+  function type() {
+    if (i < processed.length) {
+      // Skip HTML tags
+      if (processed[i] === '<') {
+        const closeIdx = processed.indexOf('>', i);
+        if (closeIdx !== -1) {
+          element.innerHTML = processed.substring(0, closeIdx + 1) + cursor;
+          i = closeIdx + 1;
+          state.typingTimeout = setTimeout(type, 0);
+          return;
+        }
+      }
+      i++;
+      element.innerHTML = processed.substring(0, i) + cursor;
+
+      // Variable speed for natural feel
+      let nextSpeed = speed;
+      const char = processed[i - 1];
+      if (char === '.' || char === '!' || char === '?') nextSpeed = speed * 8;
+      else if (char === ',') nextSpeed = speed * 4;
+      else if (char === '"') nextSpeed = speed * 3;
+      else if (char === '\n') nextSpeed = speed * 2;
+
+      state.typingTimeout = setTimeout(type, nextSpeed);
+    } else {
+      element.innerHTML = processed;
+      state.typing = false;
+      skipBtn.style.display = 'none';
+      if (callback) callback();
+    }
+  }
+  type();
+}
+
+function skipTypewriter() {
+  if (!state.typing) return;
+  clearTimeout(state.typingTimeout);
+  const node = STORY[state.currentNode];
+  if (node) {
+    storyText.innerHTML = node.text.replace(/\n/g, '<br>');
+  }
+  state.typing = false;
+  skipBtn.style.display = 'none';
+  showChoices();
+}
+
+skipBtn.onclick = skipTypewriter;
+
+// =============================================================================
+// GAME LOGIC
+// =============================================================================
+function goToNode(nodeId) {
+  const node = STORY[nodeId];
+  if (!node) return;
+
+  state.currentNode = nodeId;
+  state.steps++;
+
+  // Update stats
+  statStep.textContent = state.steps;
+  statEndings.textContent = state.endingsFound.size;
+  progressBar.style.width = Math.min(100, state.steps * 8) + '%';
+
+  // Hide choices during transition
+  choicesContainer.classList.remove('visible');
+  choicesContainer.innerHTML = '';
+  restartBtn.style.display = 'none';
+
+  // Remove ending classes
+  document.body.className = '';
+
+  // Apply effect
+  if (node.effect) {
+    applyEffect(node.effect);
+  }
+
+  // Scene label
+  sceneLabel.textContent = node.label || '';
+
+  // Update path indicator
+  if (node.ending) {
+    statPath.textContent = node.ending.title;
+  }
+
+  // Show panel
+  storyPanel.classList.add('visible');
+
+  // Typewriter the text
+  typeWriter(node.text, storyText, () => {
+    if (node.ending) {
+      showEnding(node);
+    } else {
+      showChoices();
+    }
+  });
+}
+
+function showChoices() {
+  const node = STORY[state.currentNode];
+  if (!node || !node.choices || node.choices.length === 0) return;
+
+  choicesContainer.innerHTML = '';
+  const keys = ['A', 'B', 'C', 'D'];
+
+  node.choices.forEach((choice, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<span class="choice-key">${keys[i]}</span>${choice.text}`;
+    btn.onclick = () => {
+      playClickSound();
+      burstParticles(
+        pCanvas.width / 2 + (Math.random() - 0.5) * 200,
+        pCanvas.height / 2,
+        15
+      );
+      goToNode(choice.next);
+    };
+    choicesContainer.appendChild(btn);
+  });
+
+  // Small delay then reveal
+  setTimeout(() => choicesContainer.classList.add('visible'), 100);
+}
+
+function showEnding(node) {
+  const ending = node.ending;
+  document.body.classList.add(ending.theme);
+
+  // Record ending
+  state.endingsFound.add(ending.id);
+  localStorage.setItem('morris_endings', JSON.stringify([...state.endingsFound]));
+  statEndings.textContent = state.endingsFound.size;
+
+  // Build ending card
+  const card = document.createElement('div');
+  card.className = 'ending-card';
+  card.innerHTML = `
+    <div class="ending-num">ENDING ${ending.id} OF 5</div>
+    <div class="ending-name" style="color: ${ending.type === 'magical' ? 'var(--gold)' : ending.type === 'comedy' ? 'var(--accent2)' : 'var(--accent3)'}">${ending.title}</div>
+    <div class="ending-type">${ending.type === 'magical' ? '&#10024; Magical Ending' : ending.type === 'comedy' ? '&#127911; Comedy Ending' : '&#9998; Dramatic Ending'}</div>
+  `;
+
+  const found = document.createElement('div');
+  found.className = 'endings-found';
+  found.innerHTML = `Endings discovered: <span class="found">${state.endingsFound.size}</span> / 5`;
+
+  choicesContainer.innerHTML = '';
+  choicesContainer.appendChild(card);
+  choicesContainer.appendChild(found);
+  choicesContainer.classList.add('visible');
+  restartBtn.style.display = 'block';
+
+  // Ending effects
+  if (ending.type === 'magical') {
+    burstParticles(pCanvas.width / 2, pCanvas.height / 2, 80, { r: 255, g: 215, b: 0 });
+    setInterval(() => burstParticles(
+      Math.random() * pCanvas.width,
+      Math.random() * pCanvas.height,
+      5, { r: 255, g: 215, b: 0 }
+    ), 800);
+  }
+
+  progressBar.style.width = '100%';
+}
+
+function restartGame() {
+  state.steps = 0;
+  state.currentNode = null;
+  statStep.textContent = '0';
+  statPath.textContent = '\u2014';
+  progressBar.style.width = '0%';
+  restartBtn.style.display = 'none';
+  document.body.className = '';
+  setParticleTheme('default');
+  if (droneOsc1) setDroneFreq(55);
+  goToNode('start');
+}
+
+// =============================================================================
+// TITLE SCREEN
+// =============================================================================
+titleScreen.onclick = () => {
+  initAudio();
+  titleScreen.classList.add('hidden');
+  setTimeout(() => {
+    titleScreen.style.display = 'none';
+    gameHeader.classList.add('visible');
+    goToNode('start');
+  }, 1000);
+};
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (titleScreen.style.display !== 'none' && !titleScreen.classList.contains('hidden')) {
+    titleScreen.click();
+    return;
+  }
+
+  if (state.typing && (e.key === ' ' || e.key === 'Enter')) {
+    skipTypewriter();
+    return;
+  }
+
+  const keyMap = { 'a': 0, '1': 0, 'b': 1, '2': 1, 'c': 2, '3': 2 };
+  const idx = keyMap[e.key.toLowerCase()];
+  if (idx !== undefined) {
+    const btns = choicesContainer.querySelectorAll('.choice-btn');
+    if (btns[idx]) btns[idx].click();
+  }
+});
+
+// =============================================================================
+// INIT
+// =============================================================================
+resizeCanvas();
+initParticles(80);
+animateParticles();
+</script>
+</body>
+</html>
